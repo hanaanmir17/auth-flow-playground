@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Auth Flow Playground</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  pre { white-space: pre-wrap; word-break: break-all; }
+  .tab-active { background-color: #1e293b; color: white; }
+</style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+<div class="max-w-5xl mx-auto p-6">
+
+  <header class="mb-8">
+    <h1 class="text-3xl font-bold text-slate-900">Auth Flow Playground</h1>
+    <p class="text-slate-600 mt-1">A hands-on demo of session-cookie auth vs JWT auth, built to show how each one actually works under the hood -- including the failure modes.</p>
+  </header>
+
+  <!-- Register -->
+  <section class="bg-white rounded-lg shadow p-5 mb-6">
+    <h2 class="text-xl font-semibold mb-3">1. Register a user</h2>
+    <div class="flex flex-wrap gap-2 items-end">
+      <div>
+        <label class="block text-sm text-slate-500">Username</label>
+        <input id="reg-username" class="border rounded px-3 py-2" value="alice" />
+      </div>
+      <div>
+        <label class="block text-sm text-slate-500">Password</label>
+        <input id="reg-password" type="password" class="border rounded px-3 py-2" value="hunter22" />
+      </div>
+      <button onclick="register()" class="bg-slate-900 text-white rounded px-4 py-2 hover:bg-slate-700">Register</button>
+    </div>
+    <pre id="register-out" class="mt-3 text-sm bg-slate-50 border rounded p-3 hidden"></pre>
+  </section>
+
+  <!-- Mode tabs -->
+  <div class="flex gap-2 mb-4">
+    <button id="tab-session" onclick="switchTab('session')" class="px-4 py-2 rounded-t-lg font-medium tab-active">Session Auth</button>
+    <button id="tab-jwt" onclick="switchTab('jwt')" class="px-4 py-2 rounded-t-lg font-medium bg-slate-200">JWT Auth</button>
+  </div>
+
+  <!-- Session panel -->
+  <section id="panel-session" class="bg-white rounded-lg shadow p-5 mb-6">
+    <h2 class="text-xl font-semibold mb-3">Session-based login</h2>
+    <p class="text-sm text-slate-600 mb-3">Login sets Flask's built-in, signed <code>session</code> cookie (httponly, samesite=Lax). The browser sends it automatically on every subsequent request -- there is nothing for JavaScript to manage.</p>
+    <div class="flex flex-wrap gap-2 items-end">
+      <div>
+        <label class="block text-sm text-slate-500">Username</label>
+        <input id="s-username" class="border rounded px-3 py-2" value="alice" />
+      </div>
+      <div>
+        <label class="block text-sm text-slate-500">Password</label>
+        <input id="s-password" type="password" class="border rounded px-3 py-2" value="hunter22" />
+      </div>
+      <button onclick="sessionLogin()" class="bg-emerald-600 text-white rounded px-4 py-2 hover:bg-emerald-500">Login (session)</button>
+      <button onclick="sessionProtected()" class="bg-blue-600 text-white rounded px-4 py-2 hover:bg-blue-500">Call protected route</button>
+      <button onclick="sessionLogout()" class="bg-rose-600 text-white rounded px-4 py-2 hover:bg-rose-500">Logout</button>
+    </div>
+    <pre id="session-out" class="mt-3 text-sm bg-slate-50 border rounded p-3 hidden"></pre>
+  </section>
+
+  <!-- JWT panel -->
+  <section id="panel-jwt" class="bg-white rounded-lg shadow p-5 mb-6 hidden">
+    <h2 class="text-xl font-semibold mb-3">JWT-based login</h2>
+    <p class="text-sm text-slate-600 mb-3">Login returns a short-lived (15 min) signed access token plus a longer-lived refresh token. The client stores them (here: in page memory) and sends the access token as <code>Authorization: Bearer &lt;token&gt;</code>.</p>
+    <div class="flex flex-wrap gap-2 items-end">
+      <div>
+        <label class="block text-sm text-slate-500">Username</label>
+        <input id="j-username" class="border rounded px-3 py-2" value="alice" />
+      </div>
+      <div>
+        <label class="block text-sm text-slate-500">Password</label>
+        <input id="j-password" type="password" class="border rounded px-3 py-2" value="hunter22" />
+      </div>
+      <button onclick="jwtLogin()" class="bg-emerald-600 text-white rounded px-4 py-2 hover:bg-emerald-500">Login (JWT)</button>
+      <button onclick="jwtProtected()" class="bg-blue-600 text-white rounded px-4 py-2 hover:bg-blue-500">Call protected route</button>
+      <button onclick="jwtRefresh()" class="bg-amber-600 text-white rounded px-4 py-2 hover:bg-amber-500">Refresh access token</button>
+    </div>
+    <pre id="jwt-out" class="mt-3 text-sm bg-slate-50 border rounded p-3 hidden"></pre>
+  </section>
+
+  <!-- Pitfalls -->
+  <section class="bg-white rounded-lg shadow p-5 mb-6">
+    <h2 class="text-xl font-semibold mb-3">Common auth pitfalls (deliberately demonstrated)</h2>
+    <div class="grid md:grid-cols-2 gap-4">
+      <div class="border rounded p-4">
+        <h3 class="font-semibold mb-1">Expired JWT</h3>
+        <p class="text-sm text-slate-600 mb-2">Mints a token whose <code>exp</code> is already in the past, then verifies it. Should fail cleanly with <code>token_expired</code>, not a stack trace.</p>
+        <button onclick="demoExpired()" class="bg-slate-800 text-white rounded px-3 py-1.5 text-sm hover:bg-slate-600">Run demo</button>
+      </div>
+      <div class="border rounded p-4">
+        <h3 class="font-semibold mb-1">Tampered JWT</h3>
+        <p class="text-sm text-slate-600 mb-2">Flips one character of a valid token's signature, then verifies it. Should fail cleanly with a signature-invalid error.</p>
+        <button onclick="demoTampered()" class="bg-slate-800 text-white rounded px-3 py-1.5 text-sm hover:bg-slate-600">Run demo</button>
+      </div>
+    </div>
+    <pre id="demo-out" class="mt-3 text-sm bg-slate-50 border rounded p-3 hidden"></pre>
+
+    <div class="mt-4 border rounded p-4 bg-amber-50 border-amber-200">
+      <h3 class="font-semibold mb-1">Why httponly + secure + samesite matter</h3>
+      <ul class="text-sm text-slate-700 list-disc pl-5 space-y-1">
+        <li><strong>httponly</strong> stops <code>document.cookie</code> from reading the session cookie in JavaScript, so a XSS payload can't simply exfiltrate it.</li>
+        <li><strong>secure</strong> stops the browser from ever sending the cookie over plain HTTP, so it can't be sniffed by anyone on the network path.</li>
+        <li><strong>samesite=Lax/Strict</strong> stops the browser from attaching the cookie to most cross-site requests, which is the main defense against CSRF riding on an authenticated session.</li>
+      </ul>
+      <p class="text-sm text-slate-600 mt-2">This app enables httponly + samesite=Lax by default and enables secure automatically once deployed behind HTTPS (see README).</p>
+    </div>
+
+    <div class="mt-4 border rounded p-4">
+      <h3 class="font-semibold mb-1">Rate limiting</h3>
+      <p class="text-sm text-slate-600 mb-2">Both login endpoints allow at most 5 attempts per IP per 60 seconds. Click fast to trigger a 429.</p>
+      <button onclick="hammerLogin()" class="bg-slate-800 text-white rounded px-3 py-1.5 text-sm hover:bg-slate-600">Attempt login 7 times rapidly</button>
+      <pre id="rl-out" class="mt-3 text-sm bg-slate-50 border rounded p-3 hidden"></pre>
+    </div>
+  </section>
+
+  <!-- Debug panel -->
+  <section class="bg-white rounded-lg shadow p-5 mb-10">
+    <h2 class="text-xl font-semibold mb-3">Debug Panel</h2>
+    <p class="text-sm text-slate-600 mb-3">Inspect exactly what's inside your current session cookie and/or JWT.</p>
+    <div class="flex gap-2 mb-4">
+      <button onclick="refreshSessionDebug()" class="bg-slate-700 text-white rounded px-3 py-1.5 text-sm hover:bg-slate-600">Inspect session cookie</button>
+      <button onclick="refreshJwtDebug()" class="bg-slate-700 text-white rounded px-3 py-1.5 text-sm hover:bg-slate-600">Inspect current JWT</button>
+    </div>
+
+    <div class="grid md:grid-cols-2 gap-4">
+      <div>
+        <h3 class="font-semibold text-sm mb-1">Session cookie</h3>
+        <pre id="debug-session-out" class="text-xs bg-slate-900 text-emerald-300 rounded p-3 min-h-[100px]">(click "Inspect session cookie")</pre>
+      </div>
+      <div>
+        <h3 class="font-semibold text-sm mb-1">JWT (header / payload / signature)</h3>
+        <pre id="debug-jwt-out" class="text-xs bg-slate-900 text-emerald-300 rounded p-3 min-h-[100px]">(click "Inspect current JWT")</pre>
+        <div id="jwt-countdown" class="text-sm mt-1 font-medium"></div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="text-center text-sm text-slate-400 pb-8">Auth Flow Playground</footer>
+</div>
+
+<script>
+let jwtAccessToken = null;
+let jwtRefreshToken = null;
+let countdownTimer = null;
+
+function show(id, data) {
+  const el = document.getElementById(id);
+  el.classList.remove("hidden");
+  el.textContent = typeof data === "string" ? data : JSON.stringify(data, null, 2);
+}
+
+function switchTab(mode) {
+  document.getElementById("panel-session").classList.toggle("hidden", mode !== "session");
+  document.getElementById("panel-jwt").classList.toggle("hidden", mode !== "jwt");
+  document.getElementById("tab-session").classList.toggle("tab-active", mode === "session");
+  document.getElementById("tab-session").classList.toggle("bg-slate-200", mode !== "session");
+  document.getElementById("tab-jwt").classList.toggle("tab-active", mode === "jwt");
+  document.getElementById("tab-jwt").classList.toggle("bg-slate-200", mode !== "jwt");
+}
+
+async function register() {
+  const res = await fetch("/api/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      username: document.getElementById("reg-username").value,
+      password: document.getElementById("reg-password").value,
+    }),
+  });
+  show("register-out", await res.json());
+}
+
+async function sessionLogin() {
+  const res = await fetch("/api/login/session", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "same-origin",
+    body: JSON.stringify({
+      username: document.getElementById("s-username").value,
+      password: document.getElementById("s-password").value,
+    }),
+  });
+  show("session-out", await res.json());
+}
+
+async function sessionProtected() {
+  const res = await fetch("/api/protected/session", { credentials: "same-origin" });
+  show("session-out", await res.json());
+}
+
+async function sessionLogout() {
+  const res = await fetch("/api/logout/session", { method: "POST", credentials: "same-origin" });
+  show("session-out", await res.json());
+}
+
+async function jwtLogin() {
+  const res = await fetch("/api/login/jwt", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      username: document.getElementById("j-username").value,
+      password: document.getElementById("j-password").value,
+    }),
+  });
+  const data = await res.json();
+  if (data.access_token) {
+    jwtAccessToken = data.access_token;
+    jwtRefreshToken = data.refresh_token;
+  }
+  show("jwt-out", data);
+}
+
+async function jwtProtected() {
+  if (!jwtAccessToken) {
+    show("jwt-out", { error: "log in via JWT first" });
+    return;
+  }
+  const res = await fetch("/api/protected/jwt", {
+    headers: { Authorization: "Bearer " + jwtAccessToken },
+  });
+  show("jwt-out", await res.json());
+}
+
+async function jwtRefresh() {
+  if (!jwtRefreshToken) {
+    show("jwt-out", { error: "log in via JWT first" });
+    return;
+  }
+  const res = await fetch("/api/refresh", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refresh_token: jwtRefreshToken }),
+  });
+  const data = await res.json();
+  if (data.access_token) jwtAccessToken = data.access_token;
+  show("jwt-out", data);
+}
+
+async function demoExpired() {
+  const res = await fetch("/api/demo/expired-token");
+  show("demo-out", await res.json());
+}
+
+async function demoTampered() {
+  const res = await fetch("/api/demo/tampered-token");
+  show("demo-out", await res.json());
+}
+
+async function hammerLogin() {
+  const results = [];
+  for (let i = 0; i < 7; i++) {
+    const res = await fetch("/api/login/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: "nonexistent-user", password: "wrong" }),
+    });
+    results.push({ attempt: i + 1, status: res.status, body: await res.json() });
+  }
+  show("rl-out", results);
+}
+
+async function refreshSessionDebug() {
+  const res = await fetch("/api/debug/session", { credentials: "same-origin" });
+  const data = await res.json();
+  document.getElementById("debug-session-out").textContent = JSON.stringify(data, null, 2);
+}
+
+async function refreshJwtDebug() {
+  if (!jwtAccessToken) {
+    document.getElementById("debug-jwt-out").textContent = "No JWT yet -- log in via the JWT tab first.";
+    return;
+  }
+  const res = await fetch("/api/debug/jwt-decode", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token: jwtAccessToken }),
+  });
+  const data = await res.json();
+  document.getElementById("debug-jwt-out").textContent = JSON.stringify(data, null, 2);
+
+  if (countdownTimer) clearInterval(countdownTimer);
+  const exp = data.decoded_payload && data.decoded_payload.exp;
+  if (exp) {
+    countdownTimer = setInterval(() => {
+      const remaining = exp - Math.floor(Date.now() / 1000);
+      const el = document.getElementById("jwt-countdown");
+      if (remaining <= 0) {
+        el.textContent = "Token expired.";
+        el.className = "text-sm mt-1 font-medium text-rose-600";
+        clearInterval(countdownTimer);
+      } else {
+        el.textContent = `Expires in ${remaining}s`;
+        el.className = "text-sm mt-1 font-medium text-emerald-600";
+      }
+    }, 1000);
+  }
+}
+</script>
+</body>
+</html>
