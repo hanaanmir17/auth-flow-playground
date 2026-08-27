@@ -1,6 +1,7 @@
 # Auth Flow Playground
 
 [![Portfolio Projects](https://img.shields.io/badge/Portfolio-Projects-2088FF?style=flat-square&logo=github&logoColor=white)](https://github.com/users/hanaanmir17/projects/2)
+[![CI](https://github.com/hanaanmir17/auth-flow-playground/actions/workflows/ci.yml/badge.svg)](https://github.com/hanaanmir17/auth-flow-playground/actions/workflows/ci.yml)
 
 A small, fully working Flask application that implements **two real,
 parallel authentication mechanisms** — signed session cookies and JWTs —
