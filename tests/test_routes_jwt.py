@@ -95,3 +95,11 @@ def test_refresh_endpoint_rejects_tampered_refresh_token(client):
     tampered = f"{header_b64}.{payload_b64}.{''.join(chars)}"
     res = client.post("/api/refresh", json={"refresh_token": tampered})
     assert res.status_code == 401
+
+
+def test_protected_jwt_route_rejects_a_token_whose_subject_is_not_a_user_id(client):
+    # The tampered-token demo hands out this correctly signed token.
+    token = client.get("/api/demo/tampered-token").get_json()["original_token"]
+    res = client.get("/api/protected/jwt", headers={"Authorization": f"Bearer {token}"})
+    assert res.status_code == 401
+    assert res.get_json()["code"] == "token_invalid"

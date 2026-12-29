@@ -7,4 +7,6 @@ app = create_app()
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
-    app.run(host="0.0.0.0", port=port, debug=True)
+    # Listens on every network interface, so the debugger stays off unless
+    # FLASK_DEBUG=1 is set: it lets anyone who can reach it run code.
+    app.run(host="0.0.0.0", port=port)

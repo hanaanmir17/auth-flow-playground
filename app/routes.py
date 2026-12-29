@@ -192,7 +192,13 @@ def protected_jwt():
     except auth_jwt.TokenInvalidError as exc:
         return jsonify({"error": f"invalid token: {exc}", "code": "token_invalid"}), 401
 
-    user = db.session.get(User, int(payload["sub"]))
+    try:
+        user_id = int(payload["sub"])
+    except (KeyError, ValueError):
+        # Correctly signed, but not for a user (e.g. the demo tokens below).
+        return jsonify({"error": "invalid token: subject is not a user id", "code": "token_invalid"}), 401
+
+    user = db.session.get(User, user_id)
     if user is None:
         return jsonify({"error": "token subject no longer exists"}), 401
 
